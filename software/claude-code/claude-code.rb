@@ -85,7 +85,7 @@ if _resolve_profile == 'work'
   # one on first use of its files, and it remembers a "Never" answer in ~/.claude.json, which is
   # app state, not settings.json, so the answer is recorded here. Extend this list together with
   # `enabledPlugins` in settings.json; see "LSP servers live in dotfiles" in CLAUDE.md.
-  covered_lsp_plugins = %w[gopls-lsp pyright-lsp ruby-lsp swift-lsp typescript-lsp]
+  covered_lsp_plugins = %w[gopls-lsp pyright-lsp ruby-lsp rust-analyzer-lsp swift-lsp typescript-lsp]
   ensure_json_array_entries "#{ENV["HOME"]}/.claude.json", 'lspRecommendationNeverPlugins',
                             covered_lsp_plugins.map { |name| "#{name}@claude-plugins-official" }
 

@@ -208,6 +208,7 @@
     "gopls-lsp@claude-plugins-official": false,
     "pyright-lsp@claude-plugins-official": false,
     "ruby-lsp@claude-plugins-official": false,
+    "rust-analyzer-lsp@claude-plugins-official": false,
     "swift-lsp@claude-plugins-official": false,
     "typescript-lsp@claude-plugins-official": false,
     "lsp-servers@dotfiles": true,

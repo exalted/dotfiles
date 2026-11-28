@@ -104,6 +104,12 @@
       ".gemspec": "ruby"
     }
   },
+  "rust": {
+    "command": "rust-analyzer",
+    "extensionToLanguage": {
+      ".rs": "rust"
+    }
+  },
   "swift": {
     "command": "sourcekit-lsp",
     "extensionToLanguage": {
