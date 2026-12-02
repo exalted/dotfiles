@@ -17,6 +17,13 @@ exec >>"$log" 2>&1
 
 echo "=== $(/bin/date '+%Y-%m-%dT%H:%M:%S%z') start"
 
+# A file, not a launchctl unload: every bin/dotfiles run loads the agent again.
+pause_flag="$HOME/.local/state/recap/paused"
+if [ -e "$pause_flag" ]; then
+  echo "=== $(/bin/date '+%Y-%m-%dT%H:%M:%S%z') end: paused ($pause_flag)"
+  exit 0
+fi
+
 # launchd counts a DarkWake as a wake: with the lid closed, the Mac wakes for
 # about two seconds every quarter hour, starts the job, and sleeps again. The run
 # then crawls for hours, two seconds at a time, inside a closed Mac, maybe in a
