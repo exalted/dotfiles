@@ -15,6 +15,9 @@ from typing import NoReturn
 CONFIG_DIR = Path.home() / ".config" / "dotfiles" / "recap"
 VAULT_FOLDER_FILE = CONFIG_DIR / "vault-folder"
 EXIT_SETUP_ERROR = 2
+# comply365-recap.sh writes this file at each start it skips because of its pause flag, and trashes it after the next
+# good recap. Without it, the first recap after a pause would tell the whole paused time.
+SKIPPED_WHILE_PAUSED = Path.home() / ".local" / "state" / "recap" / "skipped-while-paused"
 
 RECAP_SUFFIX = "Recap"
 FAILED_SUFFIX = "Recap failed"
@@ -81,17 +84,20 @@ def window_start(*, folder: Path, now: datetime) -> datetime:
     """Where the last recap ended, however long ago, so no commit is told twice or missed.
 
     Notes are named after the days they cover, not the day they were written, so this reads `window_end`.
-    The very first run, with no recap yet, starts at the run time one workday before the one it is due for.
+    The very first run, with no recap yet, and the first run after a pause start at the run time one workday before
+    the one they are due for: one workday, or the weekend on a Monday.
     """
     ends = []
     for recap in notes(folder=folder, suffix=RECAP_SUFFIX):
         window_end = read_properties(recap).get("window_end")
         if isinstance(window_end, str):
             ends.append(datetime.fromisoformat(window_end).replace(tzinfo=now.tzinfo))
-    if ends:
-        return max(ends)
-    day = previous_workday(last_run_slot(now).date())
-    return datetime.combine(day, RUN_TIME, tzinfo=now.tzinfo)
+    one_workday_back = datetime.combine(previous_workday(last_run_slot(now).date()), RUN_TIME, tzinfo=now.tzinfo)
+    if not ends:
+        return one_workday_back
+    if SKIPPED_WHILE_PAUSED.exists():
+        return max(max(ends), one_workday_back)
+    return max(ends)
 
 
 def short_day(day: date) -> str:
