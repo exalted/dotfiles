@@ -12,10 +12,17 @@ import {
   bubbleWidth,
   hasTable,
 } from './bubble'
+import { loadStamps, stampLabel } from './timestamp'
 
 const feedback = atom({ plugin: 'my-claude-code-style', key: 'feedback' } as const, null)
 
 export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await loadStamps($)
+
+    return next(e)
+  })
+
   // The bubble frames are terminal block glyphs; other surfaces draw them as solid bars.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     if (e.surface !== 'terminal') {
@@ -28,6 +35,7 @@ export const register: Register = on => {
       ? columns - TABLE_BUBBLE_MARGIN
       : bubbleWidth(e.props.text, columns)
     const shown = await read($, feedback)
+    const time = await stampLabel($, e.requestId)
 
     const buttons = ACTIONS.map(action => {
       const state = shown?.messageId === e.requestId && shown.actionId === action.id ? shown : null
@@ -63,23 +71,30 @@ export const register: Register = on => {
       <Box flexDirection="column" alignItems="flex-start" marginTop={1}>
         {bubble({ Box, Text }, CLAUDE_BACKGROUND, width, <Markdown text={e.props.text} />)}
         <Box width={width} justifyContent="flex-end" columnGap={1}>
+          {time !== null && <Text dimColor>{time}</Text>}
           {buttons}
         </Box>
       </Box>
     )
   })
 
-  on('ui.render', { component: 'UserMessage' }, ($, e, next) => {
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.origin.kind !== 'composer') {
       return next(e)
     }
 
     const { Box, Text } = $.ui.resolve(e)
     const width = bubbleWidth(e.props.text, e.viewport?.columns ?? FALLBACK_COLUMNS)
+    const time = await stampLabel($, e.requestId)
 
     return (
       <Box flexDirection="column" alignItems="flex-end" marginTop={1}>
         {bubble({ Box, Text }, USER_BACKGROUND, width, <Text>{e.props.text}</Text>)}
+        {time !== null && (
+          <Box width={width} justifyContent="flex-end">
+            <Text dimColor>{time}</Text>
+          </Box>
+        )}
       </Box>
     )
   })
