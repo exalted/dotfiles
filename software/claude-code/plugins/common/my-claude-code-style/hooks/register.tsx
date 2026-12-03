@@ -3,6 +3,7 @@ import type { Register } from 'claude-code'
 
 import type { ActionFeedback } from '../types'
 import { ACTIONS, DONE_BACKGROUND, FAILED_BACKGROUND, FEEDBACK_MS } from './actions'
+import { ANSWERS_LABEL, answerLines } from './answers'
 import {
   CLAUDE_BACKGROUND,
   FALLBACK_COLUMNS,
@@ -90,6 +91,47 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" alignItems="flex-end" marginTop={1}>
         {bubble({ Box, Text }, USER_BACKGROUND, width, <Text>{e.props.text}</Text>)}
+        {time !== null && (
+          <Box width={width} justifyContent="flex-end">
+            <Text dimColor>{time}</Text>
+          </Box>
+        )}
+      </Box>
+    )
+  })
+
+  // The answers are the person's words, so they get the user bubble. The label
+  // keeps them apart from a typed prompt.
+  on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
+    if (
+      e.surface !== 'terminal' ||
+      e.props.tool !== 'AskUserQuestion' ||
+      e.props.isErrored ||
+      e.props.isExpanded
+    ) {
+      return next(e)
+    }
+
+    const lines = answerLines(e.props.output)
+    if (lines.length === 0) {
+      return next(e)
+    }
+
+    const { Box, Text } = $.ui.resolve(e)
+    const width = bubbleWidth([ANSWERS_LABEL, ...lines].join('\n'), e.viewport?.columns ?? FALLBACK_COLUMNS)
+    const body = (
+      <Box flexDirection="column">
+        <Text bold>{ANSWERS_LABEL}</Text>
+        {lines.map((line, index) => (
+          <Text key={String(index)}>{line}</Text>
+        ))}
+      </Box>
+    )
+    const time = await stampLabel($, e.requestId)
+
+    return (
+      <Box flexDirection="column" alignItems="flex-end" marginTop={1}>
+        {bubble({ Box, Text }, USER_BACKGROUND, width, body)}
         {time !== null && (
           <Box width={width} justifyContent="flex-end">
             <Text dimColor>{time}</Text>
