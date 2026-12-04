@@ -172,7 +172,7 @@ Do not be sycophantic: I want a second opinion, not agreement. If my request has
 
 ## LSP servers live in dotfiles
 
-- Language servers come from the `lsp-servers` plugin: `software/claude-code/plugins/work/lsp-servers/lsp.json`. To cover a language, add its server there. Do not install the official `<language>-lsp` plugin.
+- Language servers come from the `lsp-servers` plugin: `software/claude-code/plugins/common/lsp-servers/lsp.json`. To cover a language, add its server there, and add its binary to `software/language-servers/language-servers.rb`, which every profile runs. Do not install the official `<language>-lsp` plugin.
 - Then do both steps for that language's official plugin (`<language>-lsp@claude-plugins-official`):
   1. Set it to `false` in `enabledPlugins` in `software/claude-code/settings.json`.
   2. Add `<language>-lsp` to `covered_lsp_plugins` in `software/claude-code/claude-code.rb`.

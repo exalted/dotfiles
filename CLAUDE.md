@@ -52,7 +52,7 @@ comment above the code before "fixing" one:
 These look generated, but `bin/dotfiles` does not create them, so a fresh clone
 needs the committed copy. Do not untrack or ignore them:
 
-- `software/claude-code/plugins/work/lsp-servers/package-lock.json`: the
+- `software/claude-code/plugins/common/lsp-servers/package-lock.json`: the
   plugin's `install-node-modules.sh` hook runs `npm ci`, which fails without it.
 - `software/claude-code/skills/common/claude-code-levers/references/levers.md`:
   only the `work` profile's weekly refresh job writes it; every other machine

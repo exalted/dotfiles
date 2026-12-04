@@ -10,9 +10,9 @@
     },
     {
       "name": "lsp-servers",
-      "source": "./work/lsp-servers",
-      "description": "Language servers for Claude Code: Python, TypeScript and Vue, shell, YAML, Terraform, Postgres, Go, Ruby and Swift",
-      "version": "0.1.0",
+      "source": "./common/lsp-servers",
+      "description": "Language servers for Claude Code: Python, TypeScript and Vue, shell, YAML, Terraform, Postgres, Go, Ruby, Rust and Swift",
+      "version": "0.2.0",
       "lspServers": "./lsp.json",
       "hooks": {
         "SessionStart": [

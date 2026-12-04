@@ -78,17 +78,19 @@ unless `claude plugin marketplace list --json 2>/dev/null`.include? '"name": "do
   File.write settings, declared
 end
 
+# settings.json enables lsp-servers for every profile, so every profile also gets what makes it
+# work: the plugin, the never-list below, and the binaries from software/language-servers.
+system "claude plugin install lsp-servers@dotfiles --scope user" unless Kernel.system "claude plugin list 2>/dev/null | grep -q lsp-servers@dotfiles"
+
+# Official LSP plugins whose language lsp-servers already covers. Claude Code still offers each
+# one on first use of its files, and it remembers a "Never" answer in ~/.claude.json, which is
+# app state, not settings.json, so the answer is recorded here. Extend this list together with
+# `enabledPlugins` in settings.json; see "LSP servers live in dotfiles" in CLAUDE.md.
+covered_lsp_plugins = %w[gopls-lsp pyright-lsp ruby-lsp rust-analyzer-lsp swift-lsp typescript-lsp]
+ensure_json_array_entries "#{ENV["HOME"]}/.claude.json", 'lspRecommendationNeverPlugins',
+                          covered_lsp_plugins.map { |name| "#{name}@claude-plugins-official" }
+
 if _resolve_profile == 'work'
-  system "claude plugin install lsp-servers@dotfiles --scope user" unless Kernel.system "claude plugin list 2>/dev/null | grep -q lsp-servers@dotfiles"
-
-  # Official LSP plugins whose language lsp-servers already covers. Claude Code still offers each
-  # one on first use of its files, and it remembers a "Never" answer in ~/.claude.json, which is
-  # app state, not settings.json, so the answer is recorded here. Extend this list together with
-  # `enabledPlugins` in settings.json; see "LSP servers live in dotfiles" in CLAUDE.md.
-  covered_lsp_plugins = %w[gopls-lsp pyright-lsp ruby-lsp rust-analyzer-lsp swift-lsp typescript-lsp]
-  ensure_json_array_entries "#{ENV["HOME"]}/.claude.json", 'lspRecommendationNeverPlugins',
-                            covered_lsp_plugins.map { |name| "#{name}@claude-plugins-official" }
-
   # settings.json enables this plugin on every machine, but only a machine that registers the
   # marketplace and installs the plugin loads it, and that happens here.
   unless Kernel.system "claude plugin list 2>/dev/null | grep -q modern-web-guidance@googlechrome"

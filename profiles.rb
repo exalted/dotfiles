@@ -9,6 +9,7 @@ COMMON = %w[
   grep
   httpie
   iterm2
+  language-servers
   macos
   node
   tree
@@ -79,7 +80,6 @@ PROFILES['work'] = %w[
   jira
   jq
   keka
-  language-servers
   logi-options-plus
   ripgrep
   rocket
