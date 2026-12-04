@@ -174,8 +174,11 @@ def rebase_decision(arguments: list, directory: str) -> Optional[tuple]:
         default_refs = default_branch_refs(directory)
         if default_refs and commit_count(directory, *revisions, "--not", *default_refs) != rewritten:
             return "deny", f"it rewrites commits that {', '.join(default_refs)} already contains. Never rewrite a default branch's history"
+        local_only = set(git(directory, "rev-list", *revisions, "--not", "--remotes").splitlines())
         # A branch that holds any pushed commit of a linear range also holds the oldest one.
-        oldest_pushed = git(directory, "rev-list", "--reverse", *revisions, "--remotes").splitlines()[0]
+        oldest_pushed = next(
+            commit for commit in git(directory, "rev-list", "--reverse", *revisions).splitlines() if commit not in local_only
+        )
         branches = ", ".join(remote_branches_containing(directory, oldest_pushed)) or "a remote branch"
         return "ask", (
             f"it rewrites {pushed} pushed commit(s) on {branches}, which no default branch contains. "
