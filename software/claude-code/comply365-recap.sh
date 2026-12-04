@@ -17,6 +17,15 @@ exec >>"$log" 2>&1
 
 echo "=== $(/bin/date '+%Y-%m-%dT%H:%M:%S%z') start"
 
+# A file, not a launchctl unload: every bin/dotfiles run loads the agent again.
+pause_flag="$HOME/.local/state/recap/paused"
+skipped_marker="$HOME/.local/state/recap/skipped-while-paused"
+if [ -e "$pause_flag" ]; then
+  /usr/bin/touch "$skipped_marker"
+  echo "=== $(/bin/date '+%Y-%m-%dT%H:%M:%S%z') end: paused ($pause_flag)"
+  exit 0
+fi
+
 # launchd counts a DarkWake as a wake: with the lid closed, the Mac wakes for
 # about two seconds every quarter hour, starts the job, and sleeps again. The run
 # then crawls for hours, two seconds at a time, inside a closed Mac, maybe in a
@@ -113,6 +122,9 @@ elif [ "$status" -ne 0 ]; then
     --error "The scheduled run stopped: claude exited with $status. See ~/Library/Logs/recap.log"
 else
   uv run --quiet --no-project --script "$note" --finish || status=$?
+  if [ "$status" -eq 0 ] && [ -e "$skipped_marker" ]; then
+    /usr/bin/trash "$skipped_marker"
+  fi
 fi
 
 echo "=== $(/bin/date '+%Y-%m-%dT%H:%M:%S%z') end exit=$status"

@@ -120,7 +120,8 @@ link_to_home_relative 'hooks/deny-deletions.py',         '.claude/hooks/deny-del
 link_to_home_relative 'hooks/guard-git-history.py',      '.claude/hooks/guard-git-history.py'
 link_to_home_relative 'hooks/story-not-ticket.py',       '.claude/hooks/story-not-ticket.py'
 link_to_home_relative 'hooks/shell_commands.py',         '.claude/hooks/shell_commands.py'
-link_to_home_relative 'hooks/notify.sh',                 '.claude/hooks/notify.sh'
+# Herdr reports agent state now, so the banner hook is gone; this removes its old link.
+trash "#{ENV["HOME"]}/.claude/hooks/notify.sh"
 # software/herdr writes this hook script and skill on profiles that also have herdr.
 unless software_manifest.include?('herdr')
   trash "#{ENV["HOME"]}/.claude/hooks/herdr-agent-state.sh"

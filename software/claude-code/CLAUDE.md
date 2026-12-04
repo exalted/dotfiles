@@ -124,7 +124,7 @@ Do not be sycophantic: I want a second opinion, not agreement. If my request has
 - Never rewrite git history, unless explicitly asked to do so by the user.
 - A PreToolUse hook (`~/.claude/hooks/guard-git-history.py`) enforces this rule for `rebase`, force pushes, `reset --hard` and `commit --amend`: it denies rewriting a default branch and asks before rewriting anything else. If it denies, do not retry in another form; tell the user.
 - Run `git rebase` as its own Bash command, never chained with other commands, and stop if it reports a conflict.
-- Never commit uncommitted changes that were already there before you made any changes, nor should you lose'em (e.g., delete'em or `git reset` errorneously, etc.) If they're on your way while doing git operations (eg git commit pre-hook, etc.) you can temporarily stash'em and then when you're done, you should "put them back"
+- Other Claude sessions can work in the same checkout at the same time: they stage files and edit the same files as you. Commit only the hunks that you wrote. If other changes are staged or share a file with yours, commit through a temporary index (`GIT_INDEX_FILE`). Never stash, reset or discard changes that are not yours.
 - A commit message convention belongs to the repository that defines it (for example a `[STORY-ID]` subject prefix in a work project's `CLAUDE.md`). Never carry it into another repository, even when you work on that repository from a session started elsewhere. Before you commit, read the target repository's own `git log` and match its subjects. The personal dotfiles repo uses plain subjects with no prefix.
 
 ## Running local apps
