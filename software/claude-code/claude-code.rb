@@ -78,9 +78,20 @@ unless `claude plugin marketplace list --json 2>/dev/null`.include? '"name": "do
   File.write settings, declared
 end
 
+# An installed plugin is a cached copy, so a version bump in marketplace.json (or a moved plugin
+# folder) reaches this machine only through an update; installing alone leaves the old copy.
+system "claude plugin marketplace update dotfiles"
+install_or_update_dotfiles_plugin = lambda do |name|
+  if Kernel.system "claude plugin list 2>/dev/null | grep -q #{name}@dotfiles"
+    system "claude plugin update #{name}@dotfiles --scope user"
+  else
+    system "claude plugin install #{name}@dotfiles --scope user"
+  end
+end
+
 # settings.json enables lsp-servers for every profile, so every profile also gets what makes it
 # work: the plugin, the never-list below, and the binaries from software/language-servers.
-system "claude plugin install lsp-servers@dotfiles --scope user" unless Kernel.system "claude plugin list 2>/dev/null | grep -q lsp-servers@dotfiles"
+install_or_update_dotfiles_plugin.call 'lsp-servers'
 
 # Official LSP plugins whose language lsp-servers already covers. Claude Code still offers each
 # one on first use of its files, and it remembers a "Never" answer in ~/.claude.json, which is
@@ -100,7 +111,7 @@ if _resolve_profile == 'work'
 end
 
 # The style plugin redraws the chat and ships the color theme, so it installs on every profile.
-system "claude plugin install my-claude-code-style@dotfiles --scope user" unless Kernel.system "claude plugin list 2>/dev/null | grep -q my-claude-code-style@dotfiles"
+install_or_update_dotfiles_plugin.call 'my-claude-code-style'
 
 # Hooks that settings.json runs, and the module they share; see each script for what it enforces.
 link_to_home_relative 'hooks/require-command-prefix.py', '.claude/hooks/require-command-prefix.py'
