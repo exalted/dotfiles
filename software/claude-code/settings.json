@@ -24,7 +24,8 @@
       "Bash(xargs * rm *)",
       "Bash(xargs * /bin/rm *)",
       "Bash(git clean *)",
-      "Bash(shred *)"
+      "Bash(shred *)",
+      "mcp__plugin_chrome-devtools-mcp_chrome-devtools__*"
     ],
     "ask": [
       "Bash(git push *--force*)",
@@ -205,6 +206,7 @@
     "security-guidance@claude-plugins-official": true,
     "mattpocock-skills@claude-plugins-official": true,
     "my-claude-code-style@dotfiles": true,
+    "chrome-stable@dotfiles": true,
     "modern-web-guidance@googlechrome": true
   },
   "extraKnownMarketplaces": {

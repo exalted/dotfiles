@@ -48,6 +48,7 @@
       "Bash(command git worktree *)",
       "Bash(git -C * worktree *)",
       "Bash(command git -C * worktree *)",
+      "mcp__plugin_chrome-stable_default-profile__*",
       "mcp__plugin_atlassian_atlassian__createJiraIssue",
       "mcp__plugin_atlassian_atlassian__editJiraIssue",
       "mcp__plugin_atlassian_atlassian__addOrEditJiraIssueComment",

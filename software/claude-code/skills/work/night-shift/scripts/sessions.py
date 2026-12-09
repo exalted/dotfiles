@@ -45,6 +45,7 @@ class Spec:
     key: str | None = None
     permission_mode: str = "auto"
     settings: Path | None = None
+    mcp_config: Path | None = None
     add_dirs: list[Path] = field(default_factory=list)
     allowed_tools: list[str] = field(default_factory=list)
     max_turns: int = 300
@@ -81,6 +82,8 @@ def _command(spec: Spec, *, session_id: str, model: str, resume: bool, prompt: s
     command += ["--resume", session_id] if resume else ["--session-id", session_id]
     if spec.settings:
         command += ["--settings", str(spec.settings)]
+    if spec.mcp_config:
+        command += ["--mcp-config", str(spec.mcp_config)]
     for directory in spec.add_dirs:
         command += ["--add-dir", str(directory)]
     if spec.allowed_tools:

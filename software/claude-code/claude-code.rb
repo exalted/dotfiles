@@ -113,6 +113,9 @@ end
 # The style plugin redraws the chat and ships the color theme, so it installs on every profile.
 install_or_update_dotfiles_plugin.call 'my-claude-code-style'
 
+# settings.json denies the official Chrome DevTools server on every machine, so its replacement installs on every profile too.
+install_or_update_dotfiles_plugin.call 'chrome-stable'
+
 # Hooks that settings.json runs, and the module they share; see each script for what it enforces.
 link_to_home_relative 'hooks/require-command-prefix.py', '.claude/hooks/require-command-prefix.py'
 link_to_home_relative 'hooks/guard-paths.py',            '.claude/hooks/guard-paths.py'

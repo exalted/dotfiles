@@ -70,6 +70,9 @@ SKILLS = Path.home() / ".claude" / "skills"
 NIGHTS_FILE = STATE_DIR / "nights.json"
 WORK_SETTINGS = SKILLS / "night-shift-work" / "settings.json"
 SECURITY_SETTINGS = SKILLS / "night-shift-work" / "settings-security.json"
+# The user's settings deny the official Chrome DevTools server in favor of one that attaches to their own
+# Chrome and waits for a click. Nobody clicks at night, so a story session brings a browser of its own.
+WORK_MCP = SKILLS / "night-shift-work" / "mcp.json"
 UV = "uv run --quiet --no-project --script"
 SCRIPTS = "~/.claude/skills/night-shift/scripts"
 LAUNCH_LABEL = "com.dotfiles.night-shift"
@@ -1039,6 +1042,7 @@ def _work(config: Config, k: Json, story: Json, index: int, run_dir: Path, issue
                 cap_usd=k["caps_usd"]["work"],
                 minutes=float(k["story_minutes"]),
                 settings=settings,
+                mcp_config=WORK_MCP,
                 add_dirs=[item.path for item in prepared[1:]] + [issue_dir, Path(story["dossier"])],
                 fallback_models=["opus"],
                 env={"NIGHT_SHIFT_RUN_DIR": str(issue_dir), **workspace.tool_env(primary.path)},
@@ -1305,7 +1309,7 @@ def fix_round(k: Json, story: Json, prepared: list[workspace.Prepared], issue_di
     result = sessions.run(
         sessions.Spec(
             kind="fix", key=story["key"], prompt=prompt, cwd=primary.path, run_id=issue_dir.parent.name, log_dir=issue_dir / "logs",
-            model="fable", effort="high", cap_usd=k["caps_usd"]["fix"], minutes=minutes, settings=settings,
+            model="fable", effort="high", cap_usd=k["caps_usd"]["fix"], minutes=minutes, settings=settings, mcp_config=WORK_MCP,
             add_dirs=[item.path for item in prepared[1:]] + [issue_dir, Path(story["dossier"])], fallback_models=["opus"],
             env={"NIGHT_SHIFT_RUN_DIR": str(issue_dir), **workspace.tool_env(primary.path)},
             resume_from=session.session_id, cost_before=float(session.data.get("total_cost_usd") or 0.0), max_turns=150, name=session_name(story),

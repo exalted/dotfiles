@@ -9,6 +9,12 @@
       "version": "0.1.0"
     },
     {
+      "name": "chrome-stable",
+      "source": "./common/chrome-stable",
+      "description": "Chrome DevTools MCP attached to the running stable Chrome, with its own profile, logins and extensions",
+      "version": "0.1.0"
+    },
+    {
       "name": "lsp-servers",
       "source": "./common/lsp-servers",
       "description": "Language servers for Claude Code: Python, TypeScript and Vue, shell, YAML, Terraform, Postgres, Go, Ruby, Rust and Swift",

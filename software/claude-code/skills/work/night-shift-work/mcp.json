@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "chrome-separate-profile": {
+      "command": "npx",
+      "args": [
+        "--yes",
+        "--prefix",
+        "${HOME}/.local/state/night-shift",
+        "chrome-devtools-mcp@latest"
+      ]
+    }
+  }
+}

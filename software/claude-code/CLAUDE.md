@@ -132,7 +132,12 @@ Do not be sycophantic: I want a second opinion, not agreement. If my request has
 
 ## Tool/MCP usage
 - When attempting to use tools or MCP, if a given tool or MCP isn't working (eg they fail to start, response, or seem to have setup issues, etc.), instead of trying to find subpar alternative approaches to work around the real issue, stop and inform the user about the issue and collaborate for a fix before moving on.
-- For browser automation, prefer the Chrome DevTools MCP (`mcp__plugin_chrome-devtools-mcp_chrome-devtools__*`) over Claude in Chrome (`mcp__claude-in-chrome__*`).
+- For browser automation, use the `chrome-stable` plugin's Chrome DevTools MCP (`mcp__plugin_chrome-stable_default-profile__*`), not Claude in Chrome (`mcp__claude-in-chrome__*`). It attaches to my running stable Chrome, with my profile, logins and extensions.
+  - If Chrome is closed, start it with `open -a "Google Chrome"`, then call the tool. Never quit Chrome.
+  - Chrome asks me to allow each new connection. Tell me to click "Allow" when a call waits.
+  - If the attach fails, tell me to turn on remote debugging at `chrome://inspect/#remote-debugging` (Chrome 144 or later).
+  - `settings.json` denies the official plugin's own server (`mcp__plugin_chrome-devtools-mcp_chrome-devtools__*`); that plugin stays on only for its skills, and their steps apply to the `chrome-stable` tools.
+  - A session that runs with nobody at the Mac cannot get that click. Use the browser server that the job gives it, if any.
 
 ## Scratchpad and temporary files
 - Put every temporary file (scripts, screenshots, diffs, command outputs, notes, drafts) in `<project root>/.claude/scratchpad.local/<work-name>/`. Never put them elsewhere in the project.
