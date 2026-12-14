@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.dotfiles.herdr-server</string>
+	<!-- Another machine can control this one (`herdr --machine`) only while a
+	     herdr server runs here, and herdr never starts one remotely. This starts
+	     it at login, so a restarted machine is reachable before anyone opens
+	     herdr. Opening herdr later attaches to this server.
+	     No KeepAlive: `herdr server stop` must stay stopped, and when a server
+	     already runs this exits at once and changes nothing.
+	     The path is the Apple silicon Homebrew prefix: launchd expands no
+	     variables, and the installer renders only @HOME@. -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>/opt/homebrew/bin/herdr</string>
+		<string>server</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>

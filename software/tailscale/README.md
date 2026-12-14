@@ -16,8 +16,9 @@ saves the other machines in herdr. These steps stay manual.
 2. If the account name differs between machines, copy `users.example` to
    `~/.config/dotfiles/tailscale/users` and set the names. Otherwise create the
    file empty.
-3. Open herdr once on the machine, then run `bin/dotfiles` again on the others:
-   herdr can only save a machine whose herdr server is running.
+3. Run `bin/dotfiles` again on the other machines, so that herdr saves this one
+   there. herdr can only save a machine whose herdr server is running; a launch
+   agent starts that server at each login (`software/herdr`).
 
 ## Once per tailnet
 

@@ -5,6 +5,7 @@ require 'tmpdir'
 brew 'herdr'
 
 link_to_home_relative 'config.toml', '.config/herdr/config.toml', backup: true
+launch_agent_relative 'com.dotfiles.herdr-server.plist'
 
 # Herdr keeps linked plugins in its own registry, outside this repo, so each
 # machine links them. Linking an already linked plugin changes nothing.
