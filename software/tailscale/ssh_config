@@ -1,0 +1,11 @@
+# Linked to ~/.ssh/config.d/tailscale by tailscale.rb; ssh.rb adds the Include
+# line that reads it.
+#
+# Each machine takes its profile name as its tailnet name. `tailscale nc` asks
+# the local daemon for the address, so these names need no DNS setup and the
+# tailnet's own DNS suffix stays out of this file.
+#
+# `tailscale` is not an absolute path because the Homebrew prefix differs
+# between Apple silicon and Intel.
+Host personal work
+  ProxyCommand tailscale nc %h %p
