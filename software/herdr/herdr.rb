@@ -13,6 +13,19 @@ Dir["#{__dir__}/plugins/*/herdr-plugin.toml"].sort.each do |manifest|
                 out: File::NULL, exception: true)
 end
 
+# Each other profile is a machine of the tailnet (see software/tailscale), which
+# herdr can control once it is saved. The add needs the other machine to be on,
+# signed in and running herdr, so a failure only warns and the next run retries.
+if software_manifest.include?('tailscale')
+  herdr = "#{brew_prefix}/bin/herdr"
+  saved = (JSON.parse(`#{herdr} machine list --json`).map { |machine| machine['label'] } rescue [])
+  (PROFILES.keys - [_resolve_profile] - saved).sort.each do |peer|
+    Kernel.system(herdr, 'machine', 'add', peer, '--label', peer, in: File::NULL, out: File::NULL) or
+      warn "herdr: could not save the machine #{peer}. Is it on, signed in to Tailscale and running herdr? " \
+           "See software/tailscale/README.md."
+  end
+end
+
 exit unless software_manifest.include?('claude-code')
 
 def write_if_changed(path, content, mode: nil)

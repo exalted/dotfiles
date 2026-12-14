@@ -1,0 +1,7 @@
+# Copy to ~/.config/dotfiles/tailscale/users and set the account name of each
+# other machine. An empty file is fine when every machine uses the same name.
+Host personal
+  User the-account-on-personal
+
+Host work
+  User the-account-on-work

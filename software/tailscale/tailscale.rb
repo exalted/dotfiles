@@ -38,6 +38,16 @@ status = daemon_status(20) or abort "tailscale: the daemon did not settle; see #
 
 link_to_home_relative 'ssh_config', '.ssh/config.d/tailscale'
 
+# The account names of the other machines stay out of this public repo. The
+# file holds ssh `User` lines (see users.example) and is read as it is.
+USERS = "#{ENV["HOME"]}/.config/dotfiles/tailscale/users"
+if File.file?(USERS)
+  link USERS, "#{ENV["HOME"]}/.ssh/config.d/tailscale-users"
+else
+  warn "tailscale: #{USERS} is missing, so ssh to another machine uses this machine's account name. " \
+       "See software/tailscale/README.md."
+end
+
 # The machine takes the profile name as its tailnet name, which is what
 # ssh_config relies on.
 unless status['BackendState'] == 'Running'
