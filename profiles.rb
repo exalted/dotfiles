@@ -12,6 +12,7 @@ COMMON = %w[
   language-servers
   macos
   node
+  tailscale
   tree
   watch
   wget
@@ -60,6 +61,7 @@ PROFILES['personal'] = %w[
   sketch
   slack
   sourcetree
+  ssh
   stripe-cli
   things
   tor-browser
