@@ -82,14 +82,17 @@ and `vlc.rb` copies `vlcrc` back.
   makes or links.
 - **Run the command once as the script will run it before you rely on it.**
   `brew services info` without sudo reports a root service as not loaded.
-- **A service runs as the user**: `brew_service`, or a launch agent
-  (`launch_agent_relative`) when the service needs flags. Never start one with
-  `sudo brew services`, even when the formula's caveats say to: it makes the
-  formula's files root-owned, and `brew upgrade` then fails on every release.
-  Root is allowed only with evidence: a test in which the user-level run fails,
-  and a check of the tool's docs for a mode without root. Put that evidence in
-  the comment above the call. Tailscale's caveats ask for sudo, but
-  `--tun=userspace-networking` covers what this repo needs as the user.
+- **A service is the formula's own `brew services` definition, run as the
+  user** (`brew_service`). Do not write a launch agent or daemon of our own for
+  a tool whose formula ships a service. `sudo brew services` is allowed only
+  with evidence that the service needs root: the formula declares
+  `require_root` (`brew info --json=v2 <formula>`), and a run as the user with
+  the service's arguments fails. Put that evidence in the comment above the
+  call, as `software/tailscale/tailscale.rb` does.
+- **A root service makes its formula's files root-owned**, so `brew cleanup`
+  cannot delete the old version after an upgrade. `bin/dotfiles` prints brew's
+  message and goes on; the user removes the named paths by hand. Do not add
+  code that works around this.
 - **Stay out of system paths** (`/etc`, `/Library`) when the tool or a
   user-level file can do the job.
 

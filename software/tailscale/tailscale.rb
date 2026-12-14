@@ -6,43 +6,41 @@ require_relative '../../src/helpers'
 # with no SSH keys and with macOS Remote Login off.
 brew 'tailscale'
 
-# Not `brew services`: it cannot pass the flags that let the daemon run as the
-# user, and started with sudo it makes the formula's files root-owned, after
-# which `brew upgrade` cannot replace them.
-FileUtils.mkdir_p "#{ENV["HOME"]}/.local/state/tailscale", mode: 0o700
-launch_agent_relative 'com.dotfiles.tailscaled.plist'
+TAILSCALE = "#{brew_prefix}/bin/tailscale"
 
-link_to_home_relative 'ssh_config', '.ssh/config.d/tailscale'
-bash_source_relative
-
-SOCKET = "#{ENV["HOME"]}/.local/state/tailscale/tailscaled.sock"
-TAILSCALE = "#{brew_prefix}/bin/tailscale --socket=#{SOCKET}"
-SERVICE = "gui/#{Process.uid}/com.dotfiles.tailscaled"
-
-# A daemon that has just started answers before it has read its state, and
-# would look signed out.
-def daemon_status
-  20.times do
+# Nil when the CLI cannot reach the daemon. A daemon that has just started
+# answers before it has read its state, and would look signed out.
+def daemon_status(tries)
+  tries.times do
     out = `#{TAILSCALE} status --json 2>/dev/null`
     status = JSON.parse(out) if $?.success?
     return status if status && !%w[NoState Starting].include?(status['BackendState'])
     sleep 1
   end
-  abort 'tailscale: the daemon did not settle; see ~/Library/Logs/tailscaled.log'
+  nil
 end
 
-status = daemon_status
-
-# A `brew upgrade` replaces the binary but leaves the old daemon running.
-cli_version = JSON.parse(`#{TAILSCALE} version --json`)['long']
-unless status['Version'] == cli_version
-  system '/bin/launchctl', 'kickstart', '-k', SERVICE
-  status = daemon_status
+# The formula's own service, which runs as root: the formula declares
+# `require_root`, and tailscaled started as the user with the service's
+# arguments exits with "tailscaled requires root". brew then makes the running
+# version's files root-owned, so after an upgrade `brew cleanup` cannot delete
+# the old version; bin/dotfiles reports that and goes on (see `cleanup`).
+#
+# A `brew upgrade` replaces the binary but leaves the old daemon running, and a
+# restart is also what makes the new version's files root-owned.
+status = daemon_status(3)
+if status.nil?
+  system 'sudo brew services start tailscale'
+elsif status['Version'] != JSON.parse(`#{TAILSCALE} version --json`)['long']
+  system 'sudo brew services restart tailscale'
 end
+status = daemon_status(20) or abort "tailscale: the daemon did not settle; see #{brew_prefix}/var/log/tailscaled.log"
+
+link_to_home_relative 'ssh_config', '.ssh/config.d/tailscale'
 
 # The machine takes the profile name as its tailnet name, which is what
 # ssh_config relies on.
 unless status['BackendState'] == 'Running'
   warn "tailscale: this machine is not signed in. Run:\n  " \
-       "#{TAILSCALE} up --ssh --hostname=#{_resolve_profile} --accept-dns=false --accept-routes=false"
+       "sudo #{TAILSCALE} up --ssh --operator=#{ENV["USER"]} --hostname=#{_resolve_profile} --accept-dns=false --accept-routes=false"
 end

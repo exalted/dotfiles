@@ -17,7 +17,11 @@ end
 
 def cleanup
   ohai "Cleaning up…"
-  system "brew cleanup --prune=all"
+  # A failure here must not fail the run: a formula whose service runs as root
+  # (`sudo brew services`) leaves old versions that only root can delete, and
+  # brew names them in its own message.
+  Kernel.system("brew cleanup --prune=all") or
+    warn "Warning: brew cleanup failed; see its message above and remove what it names by hand."
 
   ohai "Clean as a whistle."
 end
