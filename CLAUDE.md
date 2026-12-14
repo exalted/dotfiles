@@ -65,6 +65,26 @@ shell integration). The accepted exception is settings you change in an app's
 UI and want synced: iTerm2 writes its plist into `software/iterm2/` on quit,
 and `vlc.rb` copies `vlcrc` back.
 
+## Entry scripts: link tracked files, check state with commands
+
+- **Config that a tool reads is a tracked file** in `software/<tool>/`, linked
+  into place with `link_to_home_relative` (a `<name>.<profile>.<ext>` sibling
+  gives a per-profile variant). Do not write script code that generates such a
+  file: every profile then needs that code maintained. Generate only when a
+  value differs per machine and may not be tracked, and first look for a way to
+  not need the value (`software/tailscale/ssh_config` reaches the machines
+  through `tailscale nc`, so it needs neither DNS setup nor the tailnet's name).
+- **To learn the state of a tool or a service (installed, running, signed in),
+  ask it with a command**, such as `brew list`, `tailscale status --json` or
+  `launchctl print`. Do not test for a file that the tool or Homebrew writes:
+  those names change (Homebrew renamed its launchd files from `homebrew.mxcl.*`
+  to `sh.brew.*`). A file test is right only for a file the script itself
+  makes or links.
+- **Run the command once as the script will run it before you rely on it.**
+  `brew services info` without sudo reports a root service as not loaded.
+- **Stay out of system paths** (`/etc`, `/Library`) when the tool or a
+  user-level file can do the job.
+
 ## Writing tests and hooks in this repo
 
 Interactive shells here alias some standard commands (`env` is `env | sort`), and
