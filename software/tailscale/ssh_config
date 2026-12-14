@@ -1,11 +1,13 @@
 # Linked to ~/.ssh/config.d/tailscale by tailscale.rb; ssh.rb adds the Include
 # line that reads it.
 #
-# Each machine takes its profile name as its tailnet name. `tailscale nc` asks
-# the local daemon for the address, so these names need no DNS setup and the
-# tailnet's own DNS suffix stays out of this file.
+# Each machine takes its profile name as its tailnet name. The Tailscale daemon
+# runs as the user, without a network interface, so `tailscale nc` is the only
+# way to a tailnet address; it also resolves the name, which keeps the tailnet's
+# own DNS suffix out of this file.
 #
-# `tailscale` is not an absolute path because the Homebrew prefix differs
-# between Apple silicon and Intel.
+# ssh runs ProxyCommand through the shell, which expands $HOME. `tailscale` is
+# not an absolute path because the Homebrew prefix differs between Apple silicon
+# and Intel.
 Host personal work
-  ProxyCommand tailscale nc %h %p
+  ProxyCommand tailscale --socket="$HOME/.local/state/tailscale/tailscaled.sock" nc %h %p
