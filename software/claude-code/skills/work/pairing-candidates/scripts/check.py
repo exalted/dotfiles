@@ -29,7 +29,6 @@ from typing import Any, cast
 CONFIG_DIR = Path.home() / ".config" / "dotfiles" / "pairing-candidates"
 ROSTER_FILE = CONFIG_DIR / "roster.txt"
 CHANNEL_FILE = CONFIG_DIR / "channel"
-TACTICAL_FILE = CONFIG_DIR / "tactical.txt"
 KEYCHAIN_SERVICE = "pairing-candidates-slack-token"
 WORKDAY_START_HOUR = 9
 WORKDAY_END_HOUR = 18
@@ -38,7 +37,6 @@ REQUIRED_SCOPES = "channels:read, channels:history, users:read, users:read.email
 PAIR_REACTIONS = frozenset({"tuple", "pear", "pair", "tuple-pear"})
 MESSAGE_PREVIEW_LENGTH = 300
 EXIT_SETUP_ERROR = 2
-EXIT_TACTICAL_TEAM_NEEDED = 3
 
 type Json = dict[str, Any]
 
@@ -100,10 +98,6 @@ class SetupError(Exception):
     pass
 
 
-class TacticalTeamNeeded(Exception):
-    pass
-
-
 TUPLE_ONLINE_STATUSES = frozenset({"online", "available"})
 
 
@@ -135,6 +129,7 @@ class SlackMember:
 class RosterGroup(StrEnum):
     PAIRING = "pairing"
     ON_REQUEST = "on request"
+    IGNORED = "ignored"
 
 
 @dataclass(frozen=True)
@@ -182,13 +177,7 @@ class PairingCheck:
     history_known: bool
     missing_handles: tuple[str, ...]
     channel_name: str
-    own_handle: str
-    tactical_team: frozenset[str]
-
-    @property
-    def own_teammates(self) -> frozenset[str]:
-        """The other tactical people when the user is tactical this week; empty otherwise."""
-        return self.tactical_team - {self.own_handle} if self.own_handle in self.tactical_team else frozenset()
+    new_members: tuple[SlackMember, ...]
 
 
 class SlackClient:
@@ -262,56 +251,17 @@ def read_roster() -> dict[str, RosterEntry]:
                 raise SetupError(f"{ROSTER_FILE.name}:{number}: unknown section {line}") from error
             continue
         if group is None:
-            raise SetupError(f"{ROSTER_FILE.name}:{number}: '{line}' is not under a [pairing] or [on request] section")
+            raise SetupError(
+                f"{ROSTER_FILE.name}:{number}: '{line}' is not under a [pairing], [on request] or [ignored] section"
+            )
         handle, *role = line.split(maxsplit=1)
         handle = handle.lstrip("@").lower()
         roster[handle] = RosterEntry(handle=handle, role=role[0] if role else "", group=group)
     return roster
 
 
-def iso_week(now: datetime) -> str:
-    year, week, _ = now.isocalendar()
-    return f"{year}-W{week:02d}"
-
-
 def to_handle(text: str) -> str:
     return text.strip().lstrip("@").lower()
-
-
-def split_handles(text: str) -> list[str]:
-    """Handles separated by spaces, commas or '+', so the older 'a + b' pair lines still read."""
-    return [handle for part in re.split(r"[\s,+]+", text) if (handle := to_handle(part))]
-
-
-def read_tactical_team(*, now: datetime) -> frozenset[str] | None:
-    """Return this week's tactical people, or None when they were not recorded for the current ISO week."""
-    if not TACTICAL_FILE.exists():
-        return None
-    week = ""
-    team: set[str] = set()
-    for raw_line in TACTICAL_FILE.read_text().splitlines():
-        line = raw_line.split("#", 1)[0].strip()
-        if line.startswith("week "):
-            week = line.removeprefix("week ").strip()
-        else:
-            team |= set(split_handles(line))
-    return frozenset(team) if week == iso_week(now) else None
-
-
-def pairing_handles_hint(*, roster: dict[str, RosterEntry], own_handle: str) -> str:
-    handles = [f"{h} ({e.role})" if e.role else h for h, e in roster.items() if e.group is RosterGroup.PAIRING]
-    return f"[pairing] handles: {', '.join(handles)}; your own handle: {own_handle}"
-
-
-def record_tactical_team(*, arguments: list[str], own_handle: str, now: datetime) -> None:
-    roster = read_roster()
-    allowed = {h for h, e in roster.items() if e.group is RosterGroup.PAIRING} | {own_handle}
-    hint = pairing_handles_hint(roster=roster, own_handle=own_handle)
-    team = [] if arguments == ["none"] else list(dict.fromkeys(h for a in arguments for h in split_handles(a)))
-    if unknown := [h for h in team if h not in allowed]:
-        raise TacticalTeamNeeded(f"not a [pairing] handle: {', '.join(unknown)}. {hint}")
-    lines = ["# Written by check.py --tactical; stale once the ISO week changes.", f"week {iso_week(now)}"]
-    TACTICAL_FILE.write_text("\n".join([*lines, *team]) + "\n")
 
 
 def list_channel_member_ids(*, slack: SlackClient, channel_id: str) -> list[str]:
@@ -518,24 +468,6 @@ def describe_unavailable(verdicts: list[Verdict]) -> list[str]:
     return lines
 
 
-def describe_teammate(*, verdict: Verdict, checked_at: datetime) -> str:
-    member = verdict.member
-    if verdict.blocker is Blocker.IN_CALL:
-        details = f"{member.name} (@{member.handle}) · {Blocker.IN_CALL}: {' + '.join(verdict.call_group)}"
-    elif verdict.blocker is not None:
-        details = f"{member.name} (@{member.handle}) · {verdict.blocker}"
-    else:
-        details = describe_reachable(verdict=verdict, checked_at=checked_at)
-    return f"  - {verdict.tier}: {details}"
-
-
-def describe_tactical_team(*, check: PairingCheck, names: dict[str, str]) -> str:
-    def name(handle: str) -> str:
-        return "you" if handle == check.own_handle else names.get(handle, f"@{handle}")
-
-    return f"Tactical this week: {', '.join(sorted(name(h) for h in check.tactical_team))}"
-
-
 def describe_around(verdict: Verdict) -> str:
     role = verdict.roster_entry.role
     return f"{verdict.member.name} ({role})" if role else verdict.member.name
@@ -554,24 +486,11 @@ def describe_unanswered(*, message: UnansweredMessage, checked_at: datetime) -> 
 
 def render(*, check: PairingCheck, checked_at: datetime) -> str:
     verdicts = sorted(check.verdicts, key=lambda v: v.member.name.lower())
-    tactical = check.tactical_team
-    teammates = check.own_teammates
-    pairing = [
-        v for v in verdicts if v.roster_entry.group is RosterGroup.PAIRING and v.member.handle.lower() not in tactical
-    ]
+    pairing = [v for v in verdicts if v.roster_entry.group is RosterGroup.PAIRING]
     by_tier = {tier: [v for v in pairing if v.tier is tier] for tier in Tier}
     around = [v for v in verdicts if v.roster_entry.group is RosterGroup.ON_REQUEST and v.tier is Tier.CANDIDATE]
     candidates = by_tier[Tier.CANDIDATE]
     lines = [f"Pairing check at {checked_at:%H:%M}: {len(candidates)} of {len(pairing)} teammates can pair now"]
-    if teammates:
-        by_handle = {v.member.handle.lower(): v for v in verdicts}
-        lines += ["", f"Your tactical teammates ({len(teammates)})"]
-        lines += [
-            describe_teammate(verdict=by_handle[h], checked_at=checked_at)
-            if h in by_handle
-            else f"  - @{h}, not found in #{check.channel_name}"
-            for h in sorted(teammates)
-        ]
     for tier in (Tier.CANDIDATE, Tier.MAYBE):
         if by_tier[tier] or tier is Tier.CANDIDATE:
             lines += ["", f"{tier} ({len(by_tier[tier])})"]
@@ -580,9 +499,6 @@ def render(*, check: PairingCheck, checked_at: datetime) -> str:
             ]
     if unavailable := by_tier[Tier.NOT_AVAILABLE]:
         lines += ["", f"{Tier.NOT_AVAILABLE} ({len(unavailable)})", *describe_unavailable(unavailable)]
-    if tactical:
-        names = {v.member.handle.lower(): v.member.name for v in verdicts}
-        lines += ["", describe_tactical_team(check=check, names=names)]
     if around:
         lines += ["", f"Also around (on request): {', '.join(describe_around(v) for v in around)}"]
     if check.missing_handles:
@@ -590,8 +506,10 @@ def render(*, check: PairingCheck, checked_at: datetime) -> str:
         lines += ["", f"Not found in #{check.channel_name}, check {ROSTER_FILE}: {missing}"]
     if not check.dnd_known:
         lines += ["", "DND not checked: the Slack token lacks the dnd:read scope."]
-    # Tactical people pair among themselves, so their requests concern only a tactical user.
-    unanswered = [m for m in check.unanswered_messages if m.member.handle.lower() not in tactical - teammates]
+    if check.new_members:
+        lines += ["", f"New in #{check.channel_name}, not in {ROSTER_FILE.name} ({len(check.new_members)})"]
+        lines += [f"  - @{m.handle} ({m.name})" for m in check.new_members]
+    unanswered = check.unanswered_messages
     if not check.history_known:
         lines += ["", "Pair requests not checked: the Slack token lacks the channels:history scope."]
     elif unanswered:
@@ -607,11 +525,6 @@ def check_team(*, slack: SlackClient, now: datetime) -> PairingCheck:
     own_identity = slack.call("auth.test")
     own_user_id = cast(str, own_identity["user_id"])
     own_handle = to_handle(cast(str, own_identity["user"]))
-    tactical_team = read_tactical_team(now=now)
-    if tactical_team is None:
-        raise TacticalTeamNeeded(
-            f"no tactical team recorded for week {iso_week(now)}. {pairing_handles_hint(roster=roster, own_handle=own_handle)}"
-        )
     channel_name = cast(str, slack.call("conversations.info", channel=channel_id)["channel"]["name"])
     member_ids = [i for i in list_channel_member_ids(slack=slack, channel_id=channel_id) if i != own_user_id]
 
@@ -623,7 +536,12 @@ def check_team(*, slack: SlackClient, now: datetime) -> PairingCheck:
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         users = list(pool.map(fetch_user, member_ids))
-        members = [m for m in (to_member(u) for u in users) if m is not None and m.handle.lower() in roster]
+        channel_members = [m for m in (to_member(u) for u in users) if m is not None]
+        members = [
+            m
+            for m in channel_members
+            if m.handle.lower() in roster and roster[m.handle.lower()].group is not RosterGroup.IGNORED
+        ]
         presences = list(pool.map(fetch_presence, members))
     dnd_user_ids = read_dnd_user_ids(slack=slack, user_ids=[m.user_id for m in members])
     channel_messages = (
@@ -636,7 +554,8 @@ def check_team(*, slack: SlackClient, now: datetime) -> PairingCheck:
         else []
     )
     handles = {cast(str, u["id"]): cast(str, u["name"]) for u in users}
-    found_handles = {m.handle.lower() for m in members} | {own_handle}
+    found_handles = {m.handle.lower() for m in channel_members} | {own_handle}
+    new_members = sorted((m for m in channel_members if m.handle.lower() not in roster), key=lambda m: m.handle)
     missing_handles = tuple(sorted(set(roster) - found_handles))
 
     contacts_by_email = {c.email: c for c in contacts}
@@ -670,33 +589,18 @@ def check_team(*, slack: SlackClient, now: datetime) -> PairingCheck:
         history_known=channel_messages is not None,
         missing_handles=missing_handles,
         channel_name=channel_name,
-        own_handle=own_handle,
-        tactical_team=tactical_team,
+        new_members=tuple(new_members),
     )
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--tactical",
-        nargs="+",
-        metavar="HANDLE",
-        help="record this ISO week's tactical people (or 'none'), then run the check",
-    )
-    arguments = parser.parse_args()
+    argparse.ArgumentParser(description=__doc__).parse_args()
     now = datetime.now().astimezone()
     try:
-        slack = SlackClient(read_slack_token())
-        if arguments.tactical:
-            own_handle = to_handle(cast(str, slack.call("auth.test")["user"]))
-            record_tactical_team(arguments=arguments.tactical, own_handle=own_handle, now=now)
-        check = check_team(slack=slack, now=now)
+        check = check_team(slack=SlackClient(read_slack_token()), now=now)
     except SetupError as error:
         print(f"SETUP ERROR: {error}", file=sys.stderr)
         return EXIT_SETUP_ERROR
-    except TacticalTeamNeeded as error:
-        print(f"TACTICAL TEAM NEEDED: {error}", file=sys.stderr)
-        return EXIT_TACTICAL_TEAM_NEEDED
     except (RuntimeError, urllib.error.URLError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1

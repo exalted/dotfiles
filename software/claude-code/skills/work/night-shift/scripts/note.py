@@ -231,8 +231,6 @@ def night_note(*, folder: Path, night: Json, browse: str) -> Path:
     body = [f"# Night shift, {day}", "", f"**{headline}**"]
     if night.get("status") != "missed":
         body += ["", f"Quota: {night.get('quota', 'unknown')}"]
-    if night.get("team"):
-        body += ["", f"Team: {night['team']}"]
     for warning in night.get("warnings", []):
         body.append("\n" + _callout(warning))
     body.append("")

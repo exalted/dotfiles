@@ -17,7 +17,6 @@
   night_shift.py cleanup <KEY> [--force]     after review: the story's branch removed once main has it
   night_shift.py run-now [--dry]             start the nightly run through the launch agent now
   night_shift.py check-repos                 the morning check: fetch every checkout, alert if a sync is needed
-  night_shift.py check-team                  Monday 15:00: ask which team the user is on, unless this week is known
   night_shift.py fail "<message>"            the wrapper's last resort: write a failure note
 
 Hard rules the code enforces, not the prompts: the quota guard (quota.py) before every Claude session,
@@ -41,7 +40,6 @@ import note
 import quota
 import sessions
 import supervise
-import team
 import workspace
 from common import (
     CODEX_EXEC,
@@ -319,11 +317,10 @@ CLAIM_SCHEMA = {
     "properties": {
         "stories": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
-            "required": ["key", "rank", "assignee", "assigned_to_me", "status_category", "status", "mine", "labels", "in_backlog_list"],
+            "required": ["key", "rank", "assignee", "assigned_to_me", "status_category", "status", "mine", "in_backlog_list"],
             "properties": {
                 "key": {"type": "string"},
                 "rank": {"type": "integer"},
-                "labels": {"type": "array", "items": {"type": "string"}},
                 "assignee": {"type": "string"},
                 "assigned_to_me": {"type": "boolean"},
                 "mine": {"type": "boolean"},
@@ -340,7 +337,7 @@ CLAIM_TOOLS = ["ToolSearch", "mcp__plugin_atlassian_atlassian__getAccessibleAtla
 
 
 def jira_states(keys: list[str], config: Config, *, run_dir: Path, k: Json, deadline: datetime, morning: datetime) -> dict[str, Json] | None:
-    """Rank, assignee, status and labels of the stories the night shift tracks, whether the user is working on each one,
+    """Rank, assignee and status of the stories the night shift tracks, whether the user is working on each one,
     and which no longer exist, from one small sonnet session; None if it did not finish."""
     if not keys:
         return {}
@@ -357,10 +354,10 @@ def jira_states(keys: list[str], config: Config, *, run_dir: Path, k: Json, dead
                    '"maxResults": 100}: board ' f"{config.jira_board_id}'s backlog list, filtered to these stories, in one page. "
                    "in_backlog_list is true exactly for the stories it returns.")
     prompt = (
-        f"Search Jira with searchJiraIssuesUsingJql for: key in ({listed}) ORDER BY Rank ASC, fields assignee, status and labels, every page. "
+        f"Search Jira with searchJiraIssuesUsingJql for: key in ({listed}) ORDER BY Rank ASC, fields assignee and status, every page. "
         "If Jira answers that a key does not exist, read that key with getJiraIssue; if it is not found either, put it in missing and "
         "search again without it. For each story found give rank (its 1-based position in the search result), the assignee's display "
-        "name (empty if none), the status category, the status name and the labels. "
+        "name (empty if none), the status category and the status name. "
         f"Then search with: key in ({listed}) AND assignee = currentUser(). assigned_to_me is true exactly for the stories it returns. "
         f"{mine} {backlog} Read only; change nothing."
     )
@@ -381,8 +378,7 @@ def jira_states(keys: list[str], config: Config, *, run_dir: Path, k: Json, dead
 def gone_elsewhere(state: Json, config: Config) -> str | None:
     """Why a story the night shift tracks is no longer its own to work, or None. We picked it from the to-do column;
     once it left it, someone took it, or it no longer exists, it is out of our hands. The exception is the user working
-    on it (own_status, as assignee or pair): then the branch is theirs to use. Another team's label is not a reason:
-    the team rotates, and the story waits for its week."""
+    on it (own_status, as assignee or pair): then the branch is theirs to use."""
     if state.get("missing"):
         return "it no longer exists in Jira"
     if state["mine"]:
@@ -629,7 +625,7 @@ def consume_run_now() -> Json | None:
     return request
 
 
-def context_for_picker(config: Config, k: Json, run_dir: Path, tactical: bool, keys: list[str] | None = None) -> Path:
+def context_for_picker(config: Config, k: Json, run_dir: Path, keys: list[str] | None = None) -> Path:
     ledger = quota.load_ledger()
     context = {
         "run_dir": str(run_dir),
@@ -638,7 +634,7 @@ def context_for_picker(config: Config, k: Json, run_dir: Path, tactical: bool, k
         "jira_site": config.jira_site,
         "jira_project": config.jira_project,
         "browse_url": browse_url(config),
-        "candidates": candidate_source(config, tactical, keys),
+        "candidates": candidate_source(config, keys),
         "people": config.people,
         "slack_channels": config.slack_channels,
         "repos": {name: str(repo.path) for name, repo in config.repos.items()},
@@ -652,26 +648,24 @@ def context_for_picker(config: Config, k: Json, run_dir: Path, tactical: bool, k
     return path
 
 
-def candidate_source(config: Config, tactical: bool, keys: list[str] | None = None) -> Json:
-    """Where tonight's candidates come from, in the order the team ranks them, only the week's team's stories.
+def candidate_source(config: Config, keys: list[str] | None = None) -> Json:
+    """Where tonight's candidates come from, in the order the team ranks them.
 
     With a board configured, only the cards in its to-do column count: a team-managed board keeps a separate
     backlog list in the same status, and those items rank above the column without being chosen work.
-    Keys the user chose by hand are taken whatever their team.
     """
     if keys:
         return {"keys": keys}
-    labels = team.label_clause(config, tactical)
     if config.jira_board_id:
         return {
             "board_id": config.jira_board_id,
-            "column_jql": f'status = "{config.jira_board_column_status}" AND assignee is EMPTY AND issuetype != Epic AND Flagged is EMPTY{labels}',
+            "column_jql": f'status = "{config.jira_board_column_status}" AND assignee is EMPTY AND issuetype != Epic AND Flagged is EMPTY',
             "exclude_backlog_list": True,
         }
     return {
         "jql": (
             f'project = {config.jira_project} AND assignee is EMPTY AND statusCategory = "To Do" AND status != Icebox '
-            f"AND Flagged is EMPTY AND issuetype != Epic{labels} ORDER BY Rank ASC"
+            f"AND Flagged is EMPTY AND issuetype != Epic ORDER BY Rank ASC"
         )
     }
 
@@ -769,13 +763,11 @@ def nightly(args: argparse.Namespace) -> None:
                 night["warnings"] += forget_story(config, key, reason)
         ranks = states
         night["awaiting"] = awaiting_review()
-        tactical, why = team.current(k, config, morning)
-        night["team"] = f"{team.name(tactical)} ({why})" if config.tactical_label else ""
         night["capacity"] = capacity_advice(now)
         if k["hold_while_waiting"] and not candidate_keys:
             waiting = [
                 item for item in night["awaiting"]
-                if ready(config, item) and unclaimed(state := (states or {}).get(item["key"])) and team.on_team(state, config, tactical)
+                if ready(config, item) and unclaimed((states or {}).get(item["key"]))
             ]
             if states is None:
                 night["warnings"].append("Could not check in Jira whether the stories waiting for review were picked up; all ready ones count.")
@@ -790,7 +782,7 @@ def nightly(args: argparse.Namespace) -> None:
         if codex.note:
             night["warnings"].append(codex.note)
 
-        context = context_for_picker(config, k, run_dir, tactical, candidate_keys)
+        context = context_for_picker(config, k, run_dir, candidate_keys)
         place = in_repos(config, extra=(run_dir,), others=True)
         # The repositories are there to read: the picker writes only its run directory, whatever a story's text asks.
         pick_settings = run_dir / "settings-pick.json"
@@ -1560,9 +1552,6 @@ def status(_: argparse.Namespace) -> None:
     runs = sorted(RUNS_DIR.glob("*"), key=lambda path: path.stat().st_mtime)[-3:] if RUNS_DIR.exists() else []
     try:
         config = load_config()
-        if config.tactical_label:
-            tactical, why = team.current(k, config, quota.morning_after(datetime.now()))
-            lines.append(f"team tonight: {team.name(tactical)} ({why})")
         lines += [f"ai-capacity: {line}" for line in capacity_advice(datetime.now())]
         lines += [f"closed now: {change}" for change in sync_notes(config)]
         for repo in config.repos.values():
@@ -1600,10 +1589,7 @@ def set_knob(args: argparse.Namespace) -> None:
         value = float(raw)
     else:
         value = raw
-    if name == "tactical":
-        team.confirm(bool(value), team.iso_week(datetime.now()), "set")
-    else:
-        save_knobs({name: value})
+    save_knobs({name: value})
     print(f"{name} = {knobs()[name]}")
 
 
@@ -1685,25 +1671,6 @@ def check_repos(_: argparse.Namespace) -> None:
         log("all checkouts fetched")
 
 
-def check_team(_: argparse.Namespace) -> None:
-    """Monday afternoon, not morning: the week's team is settled by then, and the user is at work to answer."""
-    config = load_config()
-    if knobs()["paused"]:
-        return
-    week = team.iso_week(datetime.now())
-    if config.tactical_label and not team.confirmed(week) and team.from_pairing(week, config.pairing_handle) is None:
-        log(f"asking which team the user is on in {week}")
-        alert.ask_team(week)
-
-
-def ask_team(_: argparse.Namespace) -> None:
-    week = team.iso_week(datetime.now())
-    answer = team.ask(knobs(), week)
-    if answer is not None:
-        team.confirm(answer, week, "dialog")
-        log(f"{week}: {team.name(answer)}")
-
-
 def fail(args: argparse.Namespace) -> None:
     config = load_config()
     night = {"date": quota.morning_after(datetime.now()).date().isoformat(), "kind": "Failed run", "status": "failed", "reason": args.message, "quota": quota.describe(knobs(), quota.morning_after(datetime.now()))}
@@ -1729,8 +1696,6 @@ def main() -> None:
     p.set_defaults(handler=security)
     sub.add_parser("status").set_defaults(handler=status)
     sub.add_parser("check-repos").set_defaults(handler=check_repos)
-    sub.add_parser("check-team").set_defaults(handler=check_team)
-    sub.add_parser("ask-team").set_defaults(handler=ask_team)
     sub.add_parser("check-power").set_defaults(handler=check_power)
     sub.add_parser("pause").set_defaults(handler=lambda _: print(f"paused = {save_knobs({'paused': True})['paused']}"))
     sub.add_parser("resume").set_defaults(handler=lambda _: print(f"paused = {save_knobs({'paused': False})['paused']}"))

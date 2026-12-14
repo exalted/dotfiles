@@ -40,12 +40,6 @@ no_story_prefix = "[NO-ID]"
 # own_status = "In Progress"
 # pair_field = "cf[12345]"
 
-# The team rotates weekly: on the tactical team the night shift picks only stories with this label, otherwise
-# only stories without it (the `tactical` knob). pairing_handle is your Slack handle; when /pairing-candidates
-# has recorded this week's tactical people, it says which team you are on.
-# tactical_label = "tactical"
-# pairing_handle = "<your slack handle>"
-
 # Whose word decides what. Matched by work e-mail first, then by any of the names Jira and Slack show.
 [[people]]
 email = "<lead>@<company>"

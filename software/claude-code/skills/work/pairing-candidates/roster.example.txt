@@ -1,9 +1,11 @@
-# The only people this check covers: one Slack handle per line, then an optional role.
-# Everyone else in the team channel is ignored. Text after # is ignored. You are skipped automatically.
+# Everyone the check knows: one Slack handle per line, then an optional role.
+# Text after # is ignored. You are skipped automatically.
+# A person in the team channel who is in no section shows as "New": the check asks where they go.
 #
 # [pairing]     real pairing candidates: listed in "Can pair now", "Maybe" and "Not available".
 # [on request]  people you contact when needed: shown with their role on one
 #               "Also around" line, and only when they can be reached now.
+# [ignored]     people the check knows and never shows (other teams, managers).
 
 [pairing]
 first.dev             Developer
@@ -13,3 +15,7 @@ ml.engineer           ML/AI engineer
 [on request]
 some.designer         Designer
 some.pm               PM
+
+[ignored]
+some.manager          Manager
+other.team.dev        Other team

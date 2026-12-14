@@ -1,15 +1,14 @@
 ---
 name: pairing-candidates
-description: Read-only check of which teammates (devs, ML/AI engineers) are free to pair on Tuple right now, combining Tuple presence (online / busy in a call / offline) with Slack presence, status, DND and local time, and flags teammates whose request for a pair in the team channel is still unanswered. Use when the user asks who they can pair with, who is available or free for pairing, who is online on Tuple, or wants a pairing partner. Never calls, messages or joins anyone.
+description: Read-only check of which teammates (devs, ML/AI engineers) are free to pair on Tuple right now, combining Tuple presence (online / busy in a call / offline) with Slack presence, status, DND and local time, and flags teammates whose request for a pair in the team channel is still unanswered. Use when the user asks who they can pair with, who is available or free for pairing, who is online on Tuple, or wants a pairing partner. Also reports a person who is new in the team channel and asks where they go in the roster. Never calls, messages or joins anyone.
 model: haiku
-argument-hint: "[tactical A B C D | tactical none]"
 ---
 
 # Pairing candidates
 
 List the teammates the user can reach out to for pairing on Tuple right now.
 
-**This skill is read-only.** Never start a Tuple call, join a room, send a Slack message or DM, react, or change any status, even when a candidate is obvious. Report the list and stop. The user decides whom to contact.
+**This skill is read-only in Slack and Tuple.** Never start a Tuple call, join a room, send a Slack message or DM, react, or change any status, even when a candidate is obvious. Report the list and stop. The user decides whom to contact. The only file the skill writes is the roster, and only after the user answers where a new person goes (step 3).
 
 This skill is user-scoped and works from any working directory. Do not `cd`.
 
@@ -19,33 +18,34 @@ This skill is user-scoped and works from any working directory. Do not `cd`.
 uv run --quiet --no-project --script ~/.claude/skills/pairing-candidates/scripts/check.py
 ```
 
-If the user gave `tactical …` as arguments (for example `/pairing-candidates tactical dastan rithu loveen milo`), add `--tactical` with the people to the command:
-
-1. Map each name to a `[pairing]` handle, as in step 2 of **Exit 3** below.
-2. `--tactical` replaces this week's whole tactical team, so pass all of its people.
-3. `tactical none` records that the team did not split this week.
-
 The script reads:
 
-- **Roster:** only the Slack handles in `~/.config/dotfiles/pairing-candidates/roster.txt`, looked up in the team channel whose ID is in `~/.config/dotfiles/pairing-candidates/channel`. `[pairing]` holds the real pairing candidates (devs, ML/AI engineers). `[on request]` holds people the user contacts only when needed (designer, PMs). Everyone else is ignored. Slack and Tuple people are matched by email.
-- **Tactical team:** each week, four `[pairing]` people work on tactical stories and pair among themselves; the others do strategic work. Who pairs with whom inside the four does not matter. `~/.config/dotfiles/pairing-candidates/tactical.txt` holds the tactical people for one ISO week (Monday to Sunday), one handle per line. The script writes it, never edit it by hand.
+- **Roster:** the Slack handles in `~/.config/dotfiles/pairing-candidates/roster.txt`, looked up in the team channel whose ID is in `~/.config/dotfiles/pairing-candidates/channel`. Slack and Tuple people are matched by email. The roster has three sections:
+  - `[pairing]` holds the real pairing candidates (devs, ML/AI engineers).
+  - `[on request]` holds people the user contacts only when needed (designer, PMs).
+  - `[ignored]` holds people the check knows and never shows (other teams, managers).
+- **New people:** a channel member who is in no section. Bots, deactivated accounts and the user are left out.
 - **Tuple** (`tuple contacts list`, `tuple contacts show`): `online`/`available`, `busy` (in a Tuple call, with whom) or `offline`.
-- **Slack** (Web API, user token from the macOS Keychain): presence (`active` / `away`), status emoji and text, scheduled DND, and local time from the profile timezone. It also reads today's top-level messages in the team channel (from 00:00 in each sender's timezone) and keeps the unanswered ones from roster people. A message is answered when somebody other than the sender replies in its thread, reacts with `:tuple:`, `:pear:`, `:pair:` or `:tuple-pear:`, or @-mentions the sender in a later channel message.
+- **Slack** (Web API, user token from the macOS Keychain): presence (`active` / `away`), status emoji and text, scheduled DND, and local time from the profile timezone. It also reads today's top-level messages in the team channel (from 00:00 in each sender's timezone) and keeps the unanswered ones from `[pairing]` and `[on request]` people. A message is answered when somebody other than the sender replies in its thread, reacts with `:tuple:`, `:pear:`, `:pair:` or `:tuple-pear:`, or @-mentions the sender in a later channel message.
 
 ## 2. Handle errors
 
-- **Exit 3, `TACTICAL TEAM NEEDED`:** the tactical people for this week are not recorded yet (the first run of a new week), or a handle you gave was wrong. Then:
-  1. Ask the user: "Who are the four tactical people this week?" Show the `[pairing]` handles from the message. Tell the user to answer `none` if the team did not split this week.
-  2. Map the names in the answer to handles from the message. Use the user's own handle when they say "me". If a name matches no handle or more than one, ask again.
-  3. Run the check again with the people: `... check.py --tactical first.dev second.dev third.dev fourth.dev`, or `--tactical none`.
-  4. If it exits 3 again, show the message and go back to step 1.
-
-  Do not ask again later in the same week: the script asks only when the week changes.
 - **Exit 2, `SETUP ERROR`:** stop. Show the message and point the user to **One-time setup** in `~/.claude/skills/pairing-candidates/SETUP.md`. For a `missing_scope` error, name the missing scope. Do not fall back to the Slack MCP or to guessing.
 - **`tuple ... failed`:** the Tuple app is probably not running or not signed in. Ask the user to open Tuple, then run the check again.
 - **Exit 1, `ERROR`:** a network or Slack API problem. Show it and stop.
 
-## 3. Report
+## 3. Place new people
+
+If the output has a `New in #<channel>, not in roster.txt` section, the roster is incomplete. Do this before the report:
+
+1. For each new person, ask the user with the `AskUserQuestion` tool where the person goes. Name the person and the handle in the question. Offer the three sections as options: `[pairing]`, `[on request]`, `[ignored]`. Ask up to 4 people per call.
+2. Ask for the role too when the answer does not give one (for example "Developer", "PM", "Other team"). The role shows only on the "Also around" line.
+3. Add one line per person to `~/.config/dotfiles/pairing-candidates/roster.txt`, under the section the user chose: the handle, then the role.
+4. Run the check again and report that output. It has no `New in` section any more.
+
+If the user does not answer for a person, leave that person out of the roster. The next run asks again.
+
+## 4. Report
 
 The focus is who the user **can** pair with. Print the script output in a fenced code block and add nothing else: no rephrased lists, no summary, no ranking, no offer to contact anyone. Change the output only in these ways:
 
@@ -54,21 +54,18 @@ The focus is who the user **can** pair with. Print the script output in a fenced
   2. Remove the whole `Unanswered messages to judge` section.
 - **Zero candidates:** if `Can pair now` is `(0)`, add one line after the code block that says so.
 
-The script already keeps the output short. The three tier sections cover strategic `[pairing]` people only:
+The script already keeps the output short. The three tier sections cover `[pairing]` people only:
 
-- **Your tactical teammates** (shown only when the user is tactical this week): the other tactical people, each with tier and status, before the other candidates.
 - **Can pair now:** Tuple online, not in a call, Slack active, no occupied or OOO status, not in DND, 09:00–18:00 their time. Each line is the name and handle, plus their status and their local time only when these add information.
 - **Maybe** (shown only when not empty): Tuple online, but Slack away, a meeting/huddle/focus/lunch status, scheduled DND, or outside working hours. Each line names the signal.
-- **Not available:** one line per reason, names only. Tuple calls show as groups (`A + B`), so you can see who pairs with whom. `someone` is a call participant who is not in the user's Tuple contacts.
-- **Tactical this week:** the tactical people. They are left out of the three sections above. Their pair requests are dropped, unless the user is tactical too.
+- **Not available:** one line per reason, names only. Tuple calls show as groups (`A + B`), so you can see who pairs with whom. A group can name a person from `[ignored]`. `someone` is a call participant who is not in the user's Tuple contacts.
 - **Also around (on request):** one line with the `[on request]` people who can be reached now, with their role. Not shown when nobody qualifies.
 - **Pair requests not checked:** the token lacks `channels:history`. Keep the line and point the user to **Add a scope** in `~/.claude/skills/pairing-candidates/SETUP.md`.
 - **Not found in #<channel>:** a roster handle that matches nobody (a typo, a renamed handle, or someone who left the channel). If it shows, tell the user to fix `roster.txt`.
 
 ## Configuration
 
-- **Add, move or remove a person:** edit `~/.config/dotfiles/pairing-candidates/roster.txt`. Write one Slack handle per line, then an optional role, under `[pairing]` or `[on request]`. The role shows only on the "Also around" line. `#` starts a comment.
-- **Change this week's tactical team:** `/pairing-candidates tactical A B C D` (or `tactical none`), which runs the check with `--tactical`.
+- **Add, move or remove a person:** edit `~/.config/dotfiles/pairing-candidates/roster.txt`. Write one Slack handle per line, then an optional role, under `[pairing]`, `[on request]` or `[ignored]`. `#` starts a comment.
 - **Team channel:** its ID (`C…`) is the only line of `~/.config/dotfiles/pairing-candidates/channel`.
 - **Working hours, Keychain service name:** constants at the top of `scripts/check.py`.
 - **Status keywords:** `OUT_OF_OFFICE_STATUS` (blocks) and `OCCUPIED_STATUS` (Maybe) in `scripts/check.py`.
