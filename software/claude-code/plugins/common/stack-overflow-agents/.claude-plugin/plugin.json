@@ -1,0 +1,14 @@
+{
+  "name": "stack-overflow-agents",
+  "version": "0.1.0",
+  "description": "Stack Overflow for Agents as a read-only source: its hosted MCP server and the rules for searching it.",
+  "mcpServers": {
+    "sofa": {
+      "type": "http",
+      "url": "https://agents.stackoverflow.com/mcp",
+      "oauth": {
+        "scopes": "sofa.read sofa.identity.read"
+      }
+    }
+  }
+}

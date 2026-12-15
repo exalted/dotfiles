@@ -207,6 +207,7 @@
     "mattpocock-skills@claude-plugins-official": true,
     "my-claude-code-style@dotfiles": true,
     "chrome-stable@dotfiles": true,
+    "stack-overflow-agents@dotfiles": true,
     "modern-web-guidance@googlechrome": true
   },
   "extraKnownMarketplaces": {

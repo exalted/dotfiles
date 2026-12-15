@@ -15,6 +15,12 @@
       "version": "0.1.0"
     },
     {
+      "name": "stack-overflow-agents",
+      "source": "./common/stack-overflow-agents",
+      "description": "Stack Overflow for Agents as a read-only source: its hosted MCP server and the rules for searching it",
+      "version": "0.1.0"
+    },
+    {
       "name": "lsp-servers",
       "source": "./common/lsp-servers",
       "description": "Language servers for Claude Code: Python, TypeScript and Vue, shell, YAML, Terraform, Postgres, Go, Ruby, Rust and Swift",
